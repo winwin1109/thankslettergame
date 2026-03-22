@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>認識感謝信練習</title>
+    <style>
+        :root {
+            --theme-bg: #fff;
+            --theme-border: #ccc;
+            --tile-color: #34495e;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; color: #333; line-height: 1.8; padding: 20px; max-width: 1000px; margin: auto; position: relative; transition: background-color 0.5s ease;}
+        h1 { text-align: center; color: #2c3e50; margin-bottom: 10px; }
+        
+        /* 動態計分板 */
+        .score-board { position: fixed; top: 20px; right: 20px; background-color: #fff; border: 3px solid #f1c40f; padding: 10px 20px; border-radius: 30px; font-size: 18px; font-weight: bold; color: #d35400; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 100; transition: 0.3s; }
+        .score-board.game-mode { border-color: #9b59b6; color: #8e44ad; }
+
+        .tabs { display: flex; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab-btn { background-color: #ddd; border: none; padding: 10px 15px; cursor: pointer; font-size: 16px; margin: 5px; border-radius: 5px 5px 0 0; transition: background 0.3s; font-weight:bold; }
+        .tab-btn.active { background-color: #3498db; color: white; }
+        .tab-content { display: none; background: var(--theme-bg); padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); transition: background 0.5s ease; border: 2px solid var(--theme-border); }
+        .tab-content.active { display: block; }
+        
+        /* 頁面 1-3 的工具列與樣式 */
+        .tools-container { background: rgba(255,255,255,0.7); padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; border: 1px solid #ddd; }
+        .tool-btn { border: 2px solid transparent; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold; background: white; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .tool-btn.selected { border-color: #2c3e50; box-shadow: 0 0 8px rgba(0,0,0,0.4); transform: scale(1.05); }
+        
+        .color-A { background-color: #ffadad; } .color-B { background-color: #ffd6a5; } .color-C { background-color: #caffbf; } .color-D { background-color: #9bf6ff; } .color-E { background-color: #bdb2ff; }
+
+        .letter-content { font-size: 18px; white-space: pre-wrap; border: 1px solid #ccc; padding: 30px; background: #fafafa; position: relative; }
+        .sentence { cursor: pointer; border-radius: 4px; padding: 2px 0; transition: background 0.2s; position: relative; }
+        .sentence:not(.is-correct):hover { background-color: #e2e1e1; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        .ans-mark { display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 12px; font-weight: bold; font-size: 14px; vertical-align: top; box-shadow: 0 2px 4px rgba(0,0,0,0.2); pointer-events: none; }
+        .ans-mark.correct { background-color: #2ecc71; color: white; }
+        .ans-mark.wrong { background-color: #e74c3c; color: white; animation: shake 0.4s ease-in-out; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+        
+        .vocab { color: #2980b9; border-bottom: 2px dashed #3498db; cursor: help; font-weight: bold; padding: 0 2px; position: relative; z-index: 5; }
+        .vocab:hover { background-color: #d6eaf8; }
+
+        .correction-dot { display: inline-block; width: 14px; height: 14px; background-color: #e74c3c; border-radius: 50%; margin: 0 5px; cursor: pointer; animation: pulse 2s infinite; vertical-align: middle; position: relative; z-index: 10; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); } 70% { box-shadow: 0 0 0 6px rgba(231, 76, 60, 0); } 100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); } }
+        
+        /* 調整提示框距離，讓它貼著詞彙與紅點 */
+        #tooltip { position: absolute; background: #2c3e50; color: white; padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 15px; box-shadow: 0 6px 12px rgba(0,0,0,0.3); pointer-events: none; display: none; z-index: 1000; max-width: 350px; line-height: 1.5; }
+        #tooltip::after { content: ''; position: absolute; border-style: solid; }
+        #tooltip.tooltip-bottom::after { bottom: 100%; left: 50%; margin-left: -6px; border-width: 6px; border-color: transparent transparent #2c3e50 transparent; }
+        #tooltip.vocab-tooltip { background: #34495e; border: 2px solid #3498db; }
+        #tooltip.vocab-tooltip::after { top: 100%; left: 50%; margin-left: -6px; border-width: 6px; border-color: #34495e transparent transparent transparent; }
+
+        /* 下款靠右對齊樣式 */
+        .sign-off { text-align: right; margin-top: 20px; line-height: 1.8; }
+
+        /* 遊戲結束與慶祝 Popup */
+        #emoji-popup { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 9999; flex-direction: column; }
+        .popup-content { background: white; padding: 40px; border-radius: 20px; text-align: center; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); max-width: 80%; }
+        .popup-emoji { font-size: 80px; margin-bottom: 20px; }
+        .popup-text { font-size: 26px; font-weight: bold; color: #2c3e50; margin-bottom: 20px; line-height: 1.5; }
+        .close-popup { padding: 10px 30px; background: #3498db; color: white; border: none; border-radius: 30px; font-size: 18px; cursor: pointer; transition: 0.2s; font-weight:bold; box-shadow: 0 4px 6px rgba(0,0,0,0.2);}
+        .close-popup:hover { background: #2980b9; transform: translateY(-2px);}
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        /* --- Page 4: 遊戲選單與主題顏色 --- */
+        .theme-default { --theme-bg: #fff; --theme-border: #ccc; --tile-color: #34495e; }
+        .theme-easy { --theme-bg: #eafaf1; --theme-border: #2ecc71; --tile-color: #27ae60; }
+        .theme-normal { --theme-bg: #fef9e7; --theme-border: #f1c40f; --tile-color: #f39c12; }
+        .theme-hard { --theme-bg: #fdedec; --theme-border: #e74c3c; --tile-color: #c0392b; }
+        .theme-terror { --theme-bg: #f4ecf7; --theme-border: #9b59b6; --tile-color: #8e44ad; }
+
+        #gameMenu { display: block; text-align: center; }
+        .game-rules { background: rgba(255,255,255,0.8); padding: 20px; border-radius: 10px; margin-bottom: 30px; font-size: 18px; border-left: 5px solid #3498db; text-align: left; box-shadow: 0 4px 8px rgba(0,0,0,0.05);}
+        .circles-container { display: flex; justify-content: center; gap: 25px; flex-wrap: wrap; margin-top: 20px; }
+        .diff-circle {
+            width: 140px; height: 140px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; color: white; font-size: 22px; font-weight: bold; box-shadow: 0 8px 15px rgba(0,0,0,0.2); transition: all 0.3s; border: 4px solid white;
+        }
+        .diff-circle:hover { transform: translateY(-10px) scale(1.05); box-shadow: 0 12px 20px rgba(0,0,0,0.3); }
+        .diff-circle small { font-size: 14px; font-weight: normal; margin-top: 5px; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 10px; }
+        
+        .circle-easy { background: linear-gradient(135deg, #2ecc71, #27ae60); }
+        .circle-normal { background: linear-gradient(135deg, #f1c40f, #f39c12); }
+        .circle-hard { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .circle-terror { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+
+        #gameArea { display: none; }
+
+        /* 音樂選擇區 */
+        .music-options { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; background: rgba(255,255,255,0.6); padding: 10px; border-radius: 30px; border: 1px solid #ddd;}
+        .music-btn { background: #ecf0f1; border: 2px solid #bdc3c7; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-size: 15px; font-weight: bold; transition: 0.2s; color: #2c3e50; }
+        .music-btn:hover { background: #d5dbdb; }
+        .music-btn.active { background: #3498db; color: white; border-color: #2980b9; }
+        .upload-label { cursor: pointer; display: inline-flex; align-items: center; gap: 5px; margin: 0;}
+        .upload-label input { display: none; }
+
+        /* --- Page 4: Piano Tiles 遊戲區 --- */
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;}
+        .btn-sheet-music { background-color: #34495e; color: white; border: none; padding: 10px 20px; border-radius: 30px; font-weight: bold; font-size: 16px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.2); transition: 0.2s; display: flex; align-items: center; gap: 8px;}
+        .btn-sheet-music:hover { background-color: #2c3e50; transform: scale(1.05); }
+
+        .rhythm-stage {
+            background: rgba(0,0,0,0.05); border-radius: 15px; height: 550px; position: relative; overflow: hidden;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.1); border: 4px solid var(--theme-border);
+            max-width: 600px; margin: 0 auto; display: flex; flex-direction: column;
+        }
+        
+        .sentence-box {
+            position: absolute; top: 15px; left: 50%; transform: translateX(-50%);
+            background: rgba(255,255,255,0.95); padding: 15px 25px; border-radius: 15px;
+            font-size: 18px; font-weight: bold; color: #2c3e50; text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index: 100; min-width: 90%;
+            border-bottom: 4px solid var(--theme-border);
+        }
+        .sentence-box span.blank { color: #e74c3c; border-bottom: 3px solid #e74c3c; padding: 0 15px; display: inline-block; min-width: 40px; margin: 0 5px;}
+        .inline-hint { color: #16a085; font-size: 16px; margin-left: 5px; background: #e8f8f5; padding: 2px 8px; border-radius: 5px; display: inline-block; border: 1px dashed #1abc9c;}
+        
+        /* Piano Lanes */
+        .stage-lanes { display: flex; width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+        .piano-lane { flex: 1; border-right: 1px solid rgba(0,0,0,0.1); position: relative; background: rgba(255,255,255,0.3); }
+        .piano-lane:last-child { border-right: none; }
+
+        /* Piano Keys / Hit Zone */
+        .piano-keys-area {
+            position: absolute; bottom: 0; width: 100%; height: 120px; display: flex;
+            border-top: 2px solid var(--theme-border); z-index: 10;
+        }
+        .piano-key {
+            flex: 1; background: linear-gradient(to bottom, #fff, #e0e0e0); border-right: 1px solid #ccc;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
+        }
+        .piano-key:last-child { border-right: none; }
+        .piano-key.active { background: #d5dbdb; box-shadow: inset 0 5px 15px rgba(0,0,0,0.3); }
+        .hit-line-glow { position: absolute; bottom: 120px; width: 100%; height: 5px; background: rgba(46, 204, 113, 0.8); box-shadow: 0 -5px 15px rgba(46, 204, 113, 0.5); z-index: 15;}
+
+        /* Falling Piano Tiles */
+        .piano-tile {
+            position: absolute; width: 25%; height: 120px; background: var(--tile-color); color: white;
+            display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: bold;
+            cursor: pointer; user-select: none; z-index: 20; top: -120px; border-radius: 8px;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.3), inset 0 -5px 0 rgba(0,0,0,0.2); transition: transform 0.1s;
+        }
+        .piano-tile:active { transform: scale(0.95); }
+
+        @keyframes dropDownPiano { 0% { top: -120px; opacity: 1; } 100% { top: 600px; opacity: 1; } }
+        @keyframes floatFeedback { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -120px) scale(1.5); } }
+
+        .game-controls { text-align: center; margin-top: 20px; display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; }
+        .btn-game-action { color: white; border: none; padding: 12px 30px; font-size: 18px; border-radius: 40px; cursor: pointer; font-weight: bold; transition: 0.3s; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+        .btn-start { background: var(--tile-color); } .btn-start:hover { transform: translateY(-2px); filter: brightness(1.2); }
+        .btn-giveup { background: #e74c3c; } .btn-giveup:hover { background: #c0392b; }
+        
+        .progress-bar { width: 100%; height: 10px; background: #ddd; border-radius: 5px; margin-top: 15px; overflow: hidden; max-width: 600px; margin-left: auto; margin-right: auto; border: 1px solid #bbb;}
+        .progress-fill { height: 100%; background: var(--tile-color); width: 0%; transition: width 0.3s; }
+
+        /* Modal for Sheet Music */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 10000; }
+        .modal-content { background: white; width: 95%; max-width: 900px; max-height: 85vh; border-radius: 15px; padding: 30px; overflow-y: auto; position: relative; }
+        .modal-close { position: absolute; top: 15px; right: 20px; font-size: 28px; cursor: pointer; color: #7f8c8d; }
+        .sheet-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 16px; }
+        .sheet-table th, .sheet-table td { border: 1px solid #bdc3c7; padding: 12px; text-align: left; vertical-align: top; }
+        .sheet-table th { background: #34495e; color: white; text-align: center; }
+        .highlight-word { color: #e74c3c; font-weight: bold; font-size: 22px; }
+        .context-sentence { font-weight: bold; color: #2980b9; margin-bottom: 8px; }
+        .vernacular-text { color: #27ae60; font-size: 15px; background: #eaeded; padding: 8px; border-radius: 5px; margin-top:5px; }
+        
+        .pronounce-btn { background: #ecf0f1; border: 1px solid #bdc3c7; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 13px; margin-top: 5px; display: inline-flex; align-items: center; gap: 4px; transition: 0.2s; color: #34495e;}
+        .pronounce-btn:hover { background: #d5dbdb; }
+
+        .footer-text { text-align:center; margin-top: 50px; color: #7f8c8d; font-size: 14px; }
+    </style>
+</head>
+<body id="mainBody" class="theme-default">
+
+    <div class="score-board" id="scoreBoard">📝 練習積分：<span id="scoreP13">0</span></div>
+    
+    <h1>認識感謝信練習</h1>
+    
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab(event, 'page1')">第一頁：求職感謝信</button>
+        <button class="tab-btn" onclick="openTab(event, 'page2')">第二頁：公務感謝信</button>
+        <button class="tab-btn" onclick="openTab(event, 'page3')">第三頁：找錯與分析</button>
+        <button class="tab-btn" style="background-color: #34495e; color: white;" onclick="openTab(event, 'page4')">第四頁：鋼琴塊感謝信 🎹</button>
+    </div>
+
+    <div id="page1" class="tab-content active">
+        <div class="tools-container">
+            <strong>請先點選下方重點，然後在信件中點擊對應的句子：</strong><br>
+            <button class="tool-btn color-A" onclick="selectTool('A', 'color-A')">A. 簡述感謝事由或經過</button>
+            <button class="tool-btn color-B" onclick="selectTool('B', 'color-B')">B. 表達謝意</button>
+            <button class="tool-btn color-C" onclick="selectTool('C', 'color-C')">C. 強調對方貢獻或作用</button>
+            <button class="tool-btn color-D" onclick="selectTool('D', 'color-D')">D. 簡述受助人得著</button>
+            <button class="tool-btn color-E" onclick="selectTool('E', 'color-E')">E. 展望將來</button>
+        </div>
+        <h2>練習一：求職者撰寫的感謝信</h2>
+        <div class="letter-content">
+奇力公司人事部經理先生<span class="vocab" onclick="showTooltip(event, '📖 台鑒：對長輩或平輩的尊稱，請對方看信的意思。', true)">台鑒</span>：
+　　<span class="sentence" data-ans="B" onclick="markSentence(this)">非常感謝您給本人機會，</span><span class="sentence" data-ans="A" onclick="markSentence(this)">讓本人參加　貴公司招聘人事部文員一職的面試。</span><span class="sentence" data-ans="C" onclick="markSentence(this)">在面試中您和藹可親的態度，</span><span class="sentence" data-ans="D" onclick="markSentence(this)">給了本人信心和勇氣，與您交談更使本人<span class="vocab" onclick="showTooltip(event, '📖 獲益良多：得到很多好處或啟發。', true)">獲益良多</span>！</span> 
+　　<span class="sentence" data-ans="E" onclick="markSentence(this)"><span class="vocab" onclick="showTooltip(event, '📖 倘能：如果能夠。', true)">倘能</span>如願加入　貴公司工作，本人<span class="vocab" onclick="showTooltip(event, '📖 定當：一定會。', true)">定當</span>盡心盡力勤奮上進，為　貴公司服務。</span><span class="sentence" data-ans="E" onclick="markSentence(this)">即使這次未獲錄用，本人也會繼續努力，積極進修，希望日後再爭取機會。</span>
+
+　　順祝
+台安
+            <div class="sign-off">
+                求職人<br>
+                陳小東 謹上<br>
+                二零二四年七月八日
+            </div>
+        </div>
+    </div>
+
+    <div id="page2" class="tab-content">
+        <div class="tools-container">
+            <strong>請先點選下方重點，然後在信件中點擊對應的句子：</strong><br>
+            <button class="tool-btn color-A" onclick="selectTool('A', 'color-A')">A. 簡述感謝事由或經過</button>
+            <button class="tool-btn color-B" onclick="selectTool('B', 'color-B')">B. 表達謝意</button>
+            <button class="tool-btn color-C" onclick="selectTool('C', 'color-C')">C. 強調對方貢獻或作用</button>
+            <button class="tool-btn color-D" onclick="selectTool('D', 'color-D')">D. 簡述受助人得著</button>
+            <button class="tool-btn color-E" onclick="selectTool('E', 'color-E')">E. 展望將來</button>
+        </div>
+        <h2>練習二：公務感謝信</h2>
+        <div class="letter-content">
+香江書院王大文校長<span class="vocab" onclick="showTooltip(event, '📖 台鑒：對長輩或平輩的尊稱，請對方看信的意思。', true)">台鑒</span>：
+　　<span class="sentence" data-ans="A" onclick="markSentence(this)">早前本中心舉辦二零二五年度「萬糭同心為公益」活動，<span class="vocab" onclick="showTooltip(event, '📖 承蒙：客套話，指受到別人的幫忙或款待。', true)">承蒙</span> 貴校<span class="vocab" onclick="showTooltip(event, '📖 鼎力支持：大力支持。', true)">鼎力支持</span>，是次活動得以圓滿結束，</span><span class="sentence" data-ans="B" onclick="markSentence(this)">故<span class="vocab" onclick="showTooltip(event, '📖 謹修此函：恭敬地寫這封信。', true)">謹修此函</span>，代表本公司向　貴校表示<span class="vocab" onclick="showTooltip(event, '📖 衷心：出自內心。', true)">衷心</span>的感謝。</span>
+　　<span class="sentence" data-ans="C" onclick="markSentence(this)"><span class="vocab" onclick="showTooltip(event, '📖 素知：向來知道。', true)">素知</span>　貴校對推動公益事務<span class="vocab" onclick="showTooltip(event, '📖 不遺餘力：毫不保留地盡全力。', true)">不遺餘力</span>。是次活動進行期間，正值流行性感冒<span class="vocab" onclick="showTooltip(event, '📖 肆虐：任意破壞、作惡 (在此指流感嚴重)。', true)">肆虐</span>之時，但　貴校仍安排師生參與是次活動，</span><span class="sentence" data-ans="D" onclick="markSentence(this)">讓弱勢社群感受到節日的氣氛，為同學樹立<span class="vocab" onclick="showTooltip(event, '📖 樂善好義：樂於行善，喜好正義。', true)">樂善好義</span>的<span class="vocab" onclick="showTooltip(event, '📖 楷模：值得學習的榜樣。', true)">楷模</span>，<span class="vocab" onclick="showTooltip(event, '📖 言傳身教：用言語教導，用行動示範。', true)">言傳身教</span>、<span class="vocab" onclick="showTooltip(event, '📖 擇善固執：選擇正確的事並堅持下去。', true)">擇善固執</span>的精神，實在值得推許！</span>
+　　<span class="sentence" data-ans="E" onclick="markSentence(this)">本中心來年定會竭盡所能，繼續舉辦此等公益活動，為有需要人士<span class="vocab" onclick="showTooltip(event, '📖 薄盡綿力：謙稱盡自己微薄的力量。', true)">薄盡綿力</span>，<span class="vocab" onclick="showTooltip(event, '📖 冀望 / 屆時：希望 / 到那個時候。', true)">冀望屆時</span>能得到　貴校繼續支持。</span><span class="sentence" data-ans="B" onclick="markSentence(this)">謹再致以衷心謝意！</span>
+
+　　敬祝
+<span class="vocab" onclick="showTooltip(event, '📖 教安：對教育界人士的祝頌語。', true)">教安</span>                                 
+            <div class="sign-off">
+                香港中華煤氣有限公司<br>
+                企業傳訊中心總監<br>
+                陳李碧雲 謹啟<br>
+                二零二五年六月一日
+            </div>
+        </div>
+    </div>
+
+    <div id="page3" class="tab-content">
+        <div class="tools-container">
+            <strong>請先點選下方重點，然後在信件中點擊對應的句子：</strong><br>
+            <button class="tool-btn color-A" onclick="selectTool('A', 'color-A')">A. 簡述感謝事由或經過</button>
+            <button class="tool-btn color-B" onclick="selectTool('B', 'color-B')">B. 表達謝意</button>
+            <button class="tool-btn color-C" onclick="selectTool('C', 'color-C')">C. 強調對方貢獻或作用</button>
+            <button class="tool-btn color-D" onclick="selectTool('D', 'color-D')">D. 簡述受助人得著</button>
+            <button class="tool-btn color-E" onclick="selectTool('E', 'color-E')">E. 展望將來</button>
+        </div>
+        <h2>練習三：受傷學生撰寫的感謝信（找錯與分析）</h2>
+        <div class="checklist">
+            <strong>第一步：請先判斷這封信是否具備以下元素（找不到的請選「無」）：</strong>
+            <div class="checklist-item">A. 簡述感謝事由或經過： <label><input type="radio" name="chkA"> 有</label> <label><input type="radio" name="chkA"> 無</label></div>
+            <div class="checklist-item">B. 表達謝意： <label><input type="radio" name="chkB"> 有</label> <label><input type="radio" name="chkB"> 無</label></div>
+            <div class="checklist-item">C. 強調對方貢獻或作用： <label><input type="radio" name="chkC"> 有</label> <label><input type="radio" name="chkC"> 無</label></div>
+            <div class="checklist-item">D. 簡述受助人得著： <label><input type="radio" name="chkD"> 有</label> <label><input type="radio" name="chkD"> 無</label></div>
+            <div class="checklist-item">E. 展望將來： <label><input type="radio" name="chkE"> 有</label> <label><input type="radio" name="chkE"> 無</label></div>
+        </div>
+        <p><strong>第二步：如選擇了「有」，請使用上方工具在文中標示。點擊信中 <span style="color:#e74c3c;">藍色底線詞語</span> 可看解釋，點擊 <span style="color:#e74c3c;">紅色閃爍圓點</span> 可看老師更正提示。</strong></p>
+
+        <div class="letter-content" style="padding-left: 50px;">
+醫療室工友：
+　　<span class="sentence" onclick="markSentence(this)">你好！</span><span class="correction-dot" onclick="showTooltip(event, '💡 欠缺主語：我')"></span><span class="sentence" data-ans="A" onclick="markSentence(this)">前天上體育課，跳高時不慎跌了一跤，左臂擦破了皮，便到醫療室治療。</span><span class="correction-dot" onclick="showTooltip(event, '💡 ★寫作重點應為對方如何幫助自己。<br>★而非講述自己如何受傷。')"></span><span class="sentence" data-ans="C" onclick="markSentence(this)">承你<span class="vocab" onclick="showTooltip(event, '📖 救死扶傷：搶救生命垂危的人，照顧受傷的人。', true)">救死扶傷</span>，<span class="correction-dot" onclick="showTooltip(event, '💡 ★用詞不當<br>可改為：幸好有你細心為我包紮，還安慰我不用害怕，讓我感到很安心。')"></span>給我塗上了紅藥水。</span><span class="sentence" data-ans="D" onclick="markSentence(this)">今天基本上好了，</span><span class="sentence" data-ans="B" onclick="markSentence(this)">特向你致以衷心的感謝！<span class="correction-dot" onclick="showTooltip(event, '💡 誠意不足')"></span></span>
+
+　　<span class="correction-dot" onclick="showTooltip(event, '💡 用詞誇張，可用：敬祝 尊安')"></span>敬祝
+<span class="vocab" onclick="showTooltip(event, '📖 華佗再世：華佗是古代名醫，此處讚揚對方醫術高明如同神醫，用在這裡過度誇張。', true)">華佗再世</span>
+            <div class="sign-off">
+                <span class="correction-dot" onclick="showTooltip(event, '💡 難查到此人 / 欠誠意')"></span>學生<br>
+                陳大文<br>
+                <span class="correction-dot" onclick="showTooltip(event, '💡 歷史文件 (欠缺年份)')"></span>3月9日
+            </div>
+        </div>
+    </div>
+
+    <div id="page4" class="tab-content">
+        
+        <div id="gameMenu">
+            <h2>練習四：鋼琴塊感謝信 🎹</h2>
+            
+            <div class="music-options">
+                <strong>背景音樂設定：</strong>
+                <button class="music-btn active" id="btnMusicDiff" onclick="setMusicMode('diff')">🎵 難度專屬</button>
+                <button class="music-btn" id="btnMusicRand" onclick="setMusicMode('rand')">🔀 隨機鋼琴</button>
+                <label class="music-btn upload-label" id="btnMusicCustom">
+                    🎧 上傳音樂 <input type="file" id="customAudio" accept="audio/*" onchange="loadUserAudio(event)">
+                </label>
+            </div>
+
+            <div class="game-rules">
+                <strong>📝 玩法說明：</strong><br>
+                1. 點擊「學習音譜」聆聽語音並熟記文言詞彙用法。<br>
+                2. 選擇下方難度進入遊戲，閱讀上方的題目與白話提示。<br>
+                3. 當含有正確答案的「鋼琴塊」掉落到最下方<strong>判定區</strong>時，用滑鼠點擊它！<br>
+                <span style="color:#e74c3c;">★ 每個難度獨立計分，全部挑戰完畢將結算「遊戲總分」！</span>
+            </div>
+            <button class="btn-sheet-music" onclick="openSheetMusic()" style="margin: 0 auto 30px auto;">📖 先看音譜，學習語音</button>
+            
+            <h3>請選擇難度開始：</h3>
+            <div class="circles-container">
+                <div class="diff-circle circle-easy" onclick="selectDifficulty(0)">🟢 簡單<br><small>3 題</small></div>
+                <div class="diff-circle circle-normal" onclick="selectDifficulty(1)">🟡 普通<br><small>6 題</small></div>
+                <div class="diff-circle circle-hard" onclick="selectDifficulty(2)">🟠 困難<br><small>9 題</small></div>
+                <div class="diff-circle circle-terror" onclick="selectDifficulty(3)">🔴 恐怖<br><small>12 題</small></div>
+            </div>
+        </div>
+
+        <div id="gameArea">
+            <div class="game-header">
+                <h2 style="margin:0; color:var(--tile-color);">挑戰進行中...</h2>
+                <button class="btn-sheet-music" onclick="openSheetMusic()">📖 偷看音譜</button>
+            </div>
+            
+            <div class="progress-bar" id="gameProgress"><div class="progress-fill" id="progressFill"></div></div>
+
+            <div class="game-controls">
+                <button class="btn-game-action btn-start" id="btnStartGame" onclick="startRhythmGame()">▶️ 開始挑戰</button>
+                <button class="btn-game-action btn-giveup" id="btnGiveUp" onclick="giveUp()" style="display:none;">🔙 停止並返回目錄</button>
+            </div>
+
+            <div class="rhythm-stage" id="rhythmStage">
+                
+                <div class="sentence-box" id="gameSentence">
+                    <div style="font-size:18px; color:#7f8c8d;">點擊上方開始按鈕，音樂響起後將出現題目！</div>
+                </div>
+
+                <div class="stage-lanes">
+                    <div class="piano-lane"></div><div class="piano-lane"></div><div class="piano-lane"></div><div class="piano-lane"></div>
+                </div>
+                
+                <div class="hit-line-glow"></div>
+                <div class="piano-keys-area">
+                    <div class="piano-key" id="key-0"></div>
+                    <div class="piano-key" id="key-1"></div>
+                    <div class="piano-key" id="key-2"></div>
+                    <div class="piano-key" id="key-3"></div>
+                </div>
+                
+                <div id="notesContainer"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="sheetModal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeSheetMusic()">&times;</span>
+            <h2 style="color: #2c3e50; text-align: center;">📖 學習音譜：語音與白話對照</h2>
+            <table class="sheet-table">
+                <tr><th style="width:30%;">文言詞彙與語音</th><th>感謝信應用例句 & 白話解釋</th></tr>
+                <tbody id="sheetTableBody">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="emoji-popup">
+        <div class="popup-content">
+            <div class="popup-emoji" id="popupEmoji">🎉 🥳 ⭐</div>
+            <div class="popup-text" id="popupText">太棒了！</div>
+            <button class="close-popup" onclick="closePopup()">知道啦</button>
+        </div>
+    </div>
+
+    <div id="tooltip"></div>
+    <div class="footer-text">從傳統走向未來</div>
+    
+    <script>
+        // --- Core Scoring & Tab Logic ---
+        let currentTab = 'page1';
+        let scoreP13 = 0; // 練習總分(前三頁)
+        let gameScores = { 0: 0, 1: 0, 2: 0, 3: 0 }; // 四個難度的獨立分數
+        let gamesPlayed = { 0: false, 1: false, 2: false, 3: false };
+        let completedPages = { page1: false, page2: false, page3: false };
+        
+        let currentClass = ''; let currentLetter = '';
+
+        function updateScoreDisplay() { 
+            const board = document.getElementById('scoreBoard');
+            if (currentTab === 'page4') {
+                board.classList.add('game-mode');
+                const totalGameScore = gameScores[0] + gameScores[1] + gameScores[2] + gameScores[3];
+                board.innerHTML = `🎵 遊戲總分：${totalGameScore} <span style="font-size:14px; color:#555;">(本關：${gameScores[currentDiff]})</span>`;
+            } else {
+                board.classList.remove('game-mode');
+                board.innerHTML = `📝 練習積分：<span id="scoreP13">${scoreP13}</span>`;
+            }
+        }
+
+        function openTab(evt, tabId) {
+            initAudio();
+            currentTab = tabId;
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active'); 
+            evt.currentTarget.classList.add('active');
+            
+            // 更新計分板顯示
+            updateScoreDisplay();
+            
+            // 如果離開第四頁，停止遊戲與音樂
+            if(tabId !== 'page4' && gameActive) { giveUp(); }
+        }
+
+        // --- Tooltip & Page 1-3 Logic ---
+        function showTooltip(event, text, isVocab = false) {
+            event.stopPropagation(); 
+            const tooltip = document.getElementById('tooltip');
+            tooltip.innerHTML = text; 
+            const rect = event.target.getBoundingClientRect();
+            
+            tooltip.style.display = 'block'; 
+            tooltip.classList.remove('tooltip-bottom', 'vocab-tooltip');
+            
+            // 計算水平置中位置
+            const centerX = rect.left + window.scrollX - (tooltip.offsetWidth / 2) + (rect.width / 2);
+            tooltip.style.left = centerX + 'px';
+
+            if (event.target.classList.contains('correction-dot')) {
+                // 紅點提示框（往下顯示，無縫貼合）
+                tooltip.classList.add('tooltip-bottom');
+                tooltip.style.top = (rect.bottom + window.scrollY + 2) + 'px';
+            } else {
+                // 詞彙提示框（往上顯示，無縫貼合）
+                if (isVocab) tooltip.classList.add('vocab-tooltip');
+                tooltip.style.top = (rect.top + window.scrollY - tooltip.offsetHeight - 2) + 'px';
+            }
+        }
+
+        document.addEventListener('click', function(event) {
+            if (!event.target.classList.contains('correction-dot') && !event.target.classList.contains('vocab')) { document.getElementById('tooltip').style.display = 'none'; }
+        });
+
+        function selectTool(toolLetter, colorClass) {
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('selected'));
+            event.target.classList.add('selected'); currentClass = colorClass; currentLetter = toolLetter; initAudio();
+        }
+
+        function markSentence(element) {
+            if(event.target.classList.contains('correction-dot') || event.target.classList.contains('vocab')) return;
+            if (currentClass === '') { alert('請先在上方選擇要標記的重點 (A-E)！'); return; }
+            if (element.classList.contains('is-correct')) return; 
+            let oldMark = element.querySelector('.ans-mark.wrong'); if (oldMark) oldMark.remove();
+            const expectedAns = element.getAttribute('data-ans');
+            if (expectedAns && expectedAns.includes(currentLetter)) {
+                element.className = 'sentence is-correct ' + currentClass;
+                const mark = document.createElement('span'); mark.className = 'ans-mark correct'; mark.innerHTML = `✔ ${currentLetter}`;
+                element.appendChild(mark); playSound('correct'); 
+                scoreP13 += 2; updateScoreDisplay();
+                checkPageCompletion(element.closest('.tab-content').id);
+            } else {
+                const mark = document.createElement('span'); mark.className = 'ans-mark wrong'; mark.innerHTML = `✖`;
+                element.appendChild(mark); playSound('wrong'); 
+                scoreP13 -= 1; updateScoreDisplay();
+                setTimeout(() => { mark.remove(); }, 1500);
+            }
+        }
+
+        function checkPageCompletion(pageId) {
+            if (completedPages[pageId]) return;
+            const page = document.getElementById(pageId);
+            const total = page.querySelectorAll('.sentence[data-ans]').length;
+            const correct = page.querySelectorAll('.sentence.is-correct').length;
+            if (total > 0 && total === correct) {
+                completedPages[pageId] = true; setTimeout(() => { alert("太棒了！第一階段完成！"); }, 500);
+            }
+        }
+        
+        // --- Web Audio API (音效與合成鋼琴) ---
+        let audioCtx;
+        function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        
+        // 基本答題音效
+        function playSound(type) {
+            if (!audioCtx) initAudio(); if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            if (type === 'correct') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(800, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.5, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            }
+        }
+
+        // 琴鍵打擊聲
+        function playHitDrum() {
+            if (!audioCtx) initAudio(); if (audioCtx.state === 'suspended') audioCtx.resume();
+            const t = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.type = 'triangle'; osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(400, t); osc.frequency.exponentialRampToValueAtTime(100, t + 0.1);
+            gain.gain.setValueAtTime(0.8, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+            osc.start(t); osc.stop(t + 0.15);
+        }
+
+        // --- 純音樂合成：鋼琴塊風格背景音樂 ---
+        function playPianoNote(freq, time, type = 'sine') {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, time);
+            gain.gain.setValueAtTime(0, time);
+            gain.gain.linearRampToValueAtTime(0.4, time + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 1.2); 
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(time); osc.stop(time + 1.5);
+        }
+
+        // 擴充至 7 首樂曲供隨機播放
+        const pianoSequences = {
+            0: { bpm: 100, notes: [330, 330, 349, 392, 392, 349, 330, 294, 261, 261, 294, 330, 330, 294, 294] }, // 歡樂頌
+            1: { bpm: 140, notes: [659, 622, 659, 622, 659, 494, 587, 523, 440, 261, 330, 440, 494] }, // 給愛麗絲
+            2: { bpm: 180, notes: [330, 392, 523, 659, 587, 523, 494, 440, 392, 349, 330, 294] }, // 快速下行
+            3: { bpm: 240, notes: [440, 466, 494, 523, 554, 587, 622, 659, 698, 740, 784, 830] }, // 大黃蜂
+            4: { bpm: 120, notes: [392, 330, 330, 349, 294, 294, 261, 294, 330, 349, 392, 392, 392] }, // 小蜜蜂
+            5: { bpm: 160, notes: [261, 261, 392, 392, 440, 440, 392, 349, 349, 330, 330, 294, 294, 261] }, // 小星星
+            6: { bpm: 130, notes: [392, 523, 523, 587, 523, 494, 440, 440, 440, 587, 587, 659, 587, 523, 494, 392] } // 祝你聖誕快樂
+        };
+
+        let musicSeqInterval; let seqStep = 0;
+        let musicMode = 'diff'; 
+        let customAudioPlayer = new Audio();
+
+        function setMusicMode(mode) {
+            musicMode = mode;
+            document.querySelectorAll('.music-btn').forEach(btn => btn.classList.remove('active'));
+            if(mode === 'diff') document.getElementById('btnMusicDiff').classList.add('active');
+            if(mode === 'rand') document.getElementById('btnMusicRand').classList.add('active');
+            if(mode === 'custom') document.getElementById('btnMusicCustom').classList.add('active');
+        }
+
+        function loadUserAudio(event) {
+            const file = event.target.files[0];
+            if(file) {
+                const url = URL.createObjectURL(file); 
+                customAudioPlayer.src = url; customAudioPlayer.loop = true; 
+                setMusicMode('custom');
+                alert("✅ 音樂上傳成功！遊戲開始時將播放您的音樂。");
+            }
+        }
+
+        function startBgMusic(diffIndex) {
+            if(!audioCtx) initAudio(); 
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            
+            clearInterval(musicSeqInterval);
+            customAudioPlayer.pause();
+            
+            if (musicMode === 'custom' && customAudioPlayer.src) {
+                customAudioPlayer.currentTime = 0;
+                customAudioPlayer.play();
+                return;
+            }
+
+            // 7首樂曲隨機選取
+            let seqIndex = diffIndex;
+            if (musicMode === 'rand') { seqIndex = Math.floor(Math.random() * 7); }
+            let seq = pianoSequences[seqIndex] || pianoSequences[0]; 
+            
+            let beatTime = 60 / seq.bpm; seqStep = 0;
+            
+            musicSeqInterval = setInterval(() => {
+                let t = audioCtx.currentTime;
+                playPianoNote(seq.notes[seqStep % seq.notes.length], t, 'sine');
+                if (seqStep % 4 === 0) {
+                    playPianoNote(seq.notes[seqStep % seq.notes.length] / 4, t, 'triangle');
+                }
+                seqStep++;
+            }, beatTime * 1000);
+        }
+
+        function stopBgMusic() {
+            clearInterval(musicSeqInterval);
+            customAudioPlayer.pause();
+        }
+
+        // --- 語音朗讀 (SpeechSynthesis API) ---
+        function speakWord(word, lang) {
+            if('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(word);
+                utterance.lang = lang; // 'zh-CN' or 'zh-HK'
+                utterance.rate = 0.8;
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert("您的瀏覽器不支援語音功能喔！");
+            }
+        }
+
+        // --- Rhythm Game Data & Logic ---
+        const vocabData = [
+            { char: '銘', py: 'míng', jp: 'ming4', desc: '深刻、不會忘記', sentence: '貴公司給予寶貴的面試機會，此等深佩崇情，本人必當永【___】肺腑。', translation: '貴公司給予寶貴的面試機會，這份深厚的恩情，我一定會永遠【記在心裡】。', hint: '記在心裡' },
+            { char: '殊', py: 'shū', jp: 'syu4', desc: '很，非常', sentence: '承蒙校長親自指導，美意隆情，實令晚輩【___】感銘深。', translation: '感謝校長親自指導，這份深厚的情意，真的讓晚輩【非常】感動並銘記於心。', hint: '非常' },
+            { char: '至', py: 'zhì', jp: 'zi3', desc: '最，極', sentence: '感謝您在活動期間的盛情厚意，團隊上下皆【___】深銘感！', translation: '感謝您在活動期間的熱情招待，我們整個團隊都感到【極其】深刻的感激！', hint: '最、極' },
+            { char: '勝', py: 'shèng', jp: 'sing3', desc: '非常，十分', sentence: '是次獲贈珍貴圖書，厚澤崇恩，本校師生不【___】感激。', translation: '這次獲得贈送珍貴的圖書，這份深厚的恩澤，我們全校師生都【非常】感激。', hint: '承受 (不__感激 = 感激不盡)' },
+            { char: '申', py: 'shēn', jp: 'san1', desc: '說明，表明', sentence: '為表謝意，特函奉達，藉【___】謝忱。', translation: '為了表達感謝，特別寫了這封信，藉此【表明】我的感謝之情。', hint: '表明' },
+            { char: '匪', py: 'fěi', jp: 'fei2', desc: '不', sentence: '您對弱勢社群的無私奉獻，令我們感激之情，【___】可言宣。', translation: '您對弱勢社群的無私奉獻，讓我們感激的心情，【無法】用言語來表達。', hint: '不、無法' },
+            { char: '誌', py: 'zhì', jp: 'zi3', desc: '牢記', sentence: '貴機構的感荷隆情，本會全體同仁定必永【___】不忘。', translation: '貴機構的深厚情誼，我們全體同事一定會永遠【牢記】在心。', hint: '牢記' },
+            { char: '已', py: 'yǐ', jp: 'ji5', desc: '停止', sentence: '多年來承蒙閣下的高誼厚愛，令我們銘感不【___】。', translation: '多年來承蒙您的深厚情誼和關愛，讓我們心中的感激永不【停止】。', hint: '停止' },
+            { char: '曷', py: 'hé', jp: 'hot3', desc: '同「不勝」', sentence: '得蒙撥冗出席敝會典禮，隆情雅誼，【___】勝榮藉。', translation: '感謝您抽空出席我們的典禮，這份深厚的情誼，讓我們感到【無比】的光榮和欣慰。', hint: '怎麼、如何' },
+            { char: '肅', py: 'sù', jp: 'suk1', desc: '恭敬', sentence: '早前承蒙惠贈紀念錦旗，專此【___】謝。', translation: '早前感謝您贈送紀念錦旗，特地在此【恭敬地】向您道謝。', hint: '恭敬地' },
+            { char: '既', py: 'jì', jp: 'gei3', desc: '無窮，不盡', sentence: '活動籌辦期間備荷關照，本機構感謝無【___】。', translation: '活動籌辦期間承蒙您的照顧，本機構的感激沒有【盡頭】。', hint: '窮盡' },
+            { char: '極', py: 'jí', jp: 'gik6', desc: '沒有窮盡', sentence: '籌備過程中多有勞之處，我們心感何【___】。', translation: '籌備過程中有很多麻煩您的地方，我們心中的感激哪有【盡頭】呢。', hint: '盡頭、極點' }
+        ];
+
+        const difficultySettings = [
+            { level: 'easy', words: 3, spawnRate: 3500, flyDur: 8, themeClass: 'theme-easy' },
+            { level: 'normal', words: 6, spawnRate: 3000, flyDur: 6.5, themeClass: 'theme-normal' },
+            { level: 'hard', words: 9, spawnRate: 2500, flyDur: 5, themeClass: 'theme-hard' },
+            { level: 'terror', words: 12, spawnRate: 2000, flyDur: 3.5, themeClass: 'theme-terror' }
+        ];
+
+        let currentDiff = 0; let gameActive = false; 
+        let totalRounds = 0; let currentRound = 0;
+        let activeVocabs = []; let vocabQueue = []; let currentTarget = null;
+        let noteSpawner; let currentConfig;
+
+        function openSheetMusic() { 
+            const config = difficultySettings[currentDiff] || difficultySettings[0]; 
+            const levelVocab = vocabData.slice(0, config.words);
+            const tbody = document.getElementById('sheetTableBody'); tbody.innerHTML = '';
+            levelVocab.forEach(v => {
+                const highlightSentence = v.sentence.replace('【___】', `<span class="highlight-word">【${v.char}】</span>`);
+                const boldTranslation = v.translation.replace(/【(.*?)】/g, `<strong>$1</strong>`);
+                tbody.innerHTML += `
+                <tr>
+                    <td>
+                        <strong><span class="highlight-word" style="font-size:24px;">${v.char}</span></strong>
+                        <div style="margin-top:5px;">
+                            <button class="pronounce-btn" onclick="speakWord('${v.char}', 'zh-CN')">🗣️ 普: ${v.py}</button><br>
+                            <button class="pronounce-btn" onclick="speakWord('${v.char}', 'zh-HK')">🗣️ 粵: ${v.jp}</button>
+                        </div>
+                        <div style="color:#7f8c8d; font-size:14px; margin-top:5px;">(解釋：${v.desc})</div>
+                    </td>
+                    <td>
+                        <div class="context-sentence">${highlightSentence}</div>
+                        <div class="vernacular-text">💡 白話翻譯：${boldTranslation}</div>
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('sheetModal').style.display = 'flex'; 
+        }
+        function closeSheetMusic() { document.getElementById('sheetModal').style.display = 'none'; }
+
+        // 選擇難度並切換視圖
+        function selectDifficulty(diffIndex) {
+            currentDiff = diffIndex; currentConfig = difficultySettings[diffIndex];
+            document.getElementById('mainBody').className = currentConfig.themeClass;
+            document.getElementById('gameMenu').style.display = 'none';
+            document.getElementById('gameArea').style.display = 'block';
+            
+            // 統一更新為"開始挑戰"
+            document.getElementById('btnStartGame').style.display = 'inline-block';
+            document.getElementById('btnStartGame').innerText = "▶️ 開始挑戰";
+            document.getElementById('btnGiveUp').style.display = 'none';
+            document.getElementById('gameSentence').innerHTML = '<div style="font-size:18px; color:var(--tile-color);">準備好後，點擊下方開始挑戰！</div>';
+            updateScoreDisplay(); 
+        }
+
+        // 返回選單
+        function giveUp() {
+            gameActive = false; clearInterval(noteSpawner); stopBgMusic();
+            document.getElementById('notesContainer').innerHTML = '';
+            document.getElementById('gameArea').style.display = 'none';
+            document.getElementById('gameMenu').style.display = 'block';
+            document.getElementById('mainBody').className = 'theme-default';
+            
+            // 返回時也重置按鈕文字為開始挑戰
+            document.getElementById('btnStartGame').innerText = "▶️ 開始挑戰";
+        }
+
+        function showVisualFeedback(text, x, y, color) {
+            const fb = document.createElement('div'); fb.innerText = text;
+            fb.style.position = 'fixed'; fb.style.left = x + 'px'; fb.style.top = y + 'px';
+            fb.style.color = color; fb.style.fontWeight = 'bold'; fb.style.fontSize = '24px';
+            fb.style.pointerEvents = 'none'; fb.style.textShadow = '0 2px 4px rgba(0,0,0,0.5)';
+            fb.style.zIndex = '9999'; fb.style.animation = 'floatFeedback 0.8s ease-out forwards';
+            document.body.appendChild(fb); setTimeout(() => fb.remove(), 800);
+        }
+
+        function startRhythmGame() {
+            if(gameActive) return;
+            initAudio(); gameActive = true; 
+            
+            document.getElementById('btnStartGame').style.display = 'none';
+            document.getElementById('btnGiveUp').style.display = 'inline-block';
+            document.getElementById('gameProgress').style.display = 'block';
+            document.getElementById('progressFill').style.width = '0%';
+            
+            // 重新開始本關，分數歸零重新算
+            gameScores[currentDiff] = 0; updateScoreDisplay();
+
+            totalRounds = currentConfig.words; currentRound = 0;
+            activeVocabs = vocabData.slice(0, currentConfig.words);
+            vocabQueue = [...activeVocabs].sort(() => Math.random() - 0.5); 
+            
+            startBgMusic(currentDiff);
+
+            nextRhythmRound();
+            noteSpawner = setInterval(() => { spawnPianoTile(currentConfig.flyDur); }, currentConfig.spawnRate);
+        }
+
+        function nextRhythmRound() {
+            if (vocabQueue.length === 0) { endRhythmGame(); return; }
+            currentTarget = vocabQueue.pop(); 
+            
+            let displaySentence = currentTarget.sentence.replace('【___】', `<span class="blank"></span><span class="inline-hint">(解釋：${currentTarget.hint})</span>`);
+            
+            document.getElementById('gameSentence').innerHTML = `
+                <div style="font-size:15px; color:var(--tile-color); font-weight:bold; margin-bottom:5px;">進度：第 ${currentRound+1} / ${totalRounds} 題</div>
+                ${displaySentence}
+            `;
+            document.getElementById('progressFill').style.width = ((currentRound / totalRounds) * 100) + '%';
+        }
+
+        function spawnPianoTile(flyDur) {
+            if(!gameActive) return;
+            const container = document.getElementById('notesContainer');
+            const tile = document.createElement('div'); tile.className = 'piano-tile';
+            
+            let isCorrect = Math.random() > 0.4; 
+            let wordObj = isCorrect ? currentTarget : activeVocabs[Math.floor(Math.random() * activeVocabs.length)];
+            tile.innerText = wordObj.char;
+            
+            // 分成 4 條軌道 (0, 1, 2, 3)
+            const laneIndex = Math.floor(Math.random() * 4);
+            tile.style.left = (laneIndex * 25) + '%';
+            tile.style.animation = `dropDownPiano ${flyDur}s linear forwards`; 
+            
+            tile.onmousedown = (e) => {
+                const rect = tile.getBoundingClientRect();
+                const stageRect = document.getElementById('rhythmStage').getBoundingClientRect();
+                const tileBottomY = rect.bottom - stageRect.top; 
+                const hitZoneTop = stageRect.height - 120;
+
+                // 防亂點機制
+                if (tileBottomY < hitZoneTop) {
+                    showVisualFeedback('太早啦！', e.clientX, e.clientY, '#f39c12');
+                    return; 
+                }
+
+                const key = document.getElementById(`key-${laneIndex}`);
+                if(key) { key.classList.add('active'); setTimeout(() => key.classList.remove('active'), 200); }
+
+                if(tile.innerText === currentTarget.char) {
+                    playHitDrum(); 
+                    gameScores[currentDiff] += 3; updateScoreDisplay(); 
+                    showVisualFeedback('正確！', e.clientX, e.clientY, '#2ecc71');
+                    
+                    let displaySentence = currentTarget.sentence.replace('【___】', `<span class="blank" style="color:#2ecc71; border-color:#2ecc71;">${currentTarget.char}</span> <span class="inline-hint">(解釋：${currentTarget.hint})</span>`);
+                    document.getElementById('gameSentence').innerHTML = displaySentence;
+                    
+                    tile.remove();
+                    container.innerHTML = ''; 
+                    currentRound++;
+                    setTimeout(() => { if(gameActive) nextRhythmRound(); }, 1200);
+                } else {
+                    playSound('wrong'); 
+                    if(gameScores[currentDiff] > 0) gameScores[currentDiff] -= 1; 
+                    updateScoreDisplay();
+                    
+                    showVisualFeedback('錯誤！', e.clientX, e.clientY, '#e74c3c');
+                    tile.style.background = 'red';
+                    setTimeout(() => tile.remove(), 200);
+                }
+            };
+            
+            container.appendChild(tile);
+            setTimeout(() => { if(tile.parentNode) tile.parentNode.removeChild(tile); }, flyDur * 1000 + 500);
+        }
+
+        function endRhythmGame() {
+            gameActive = false; clearInterval(noteSpawner); stopBgMusic();
+            document.getElementById('notesContainer').innerHTML = '';
+            document.getElementById('gameSentence').innerHTML = "🎵 挑戰結束！";
+            
+            // 將重新挑戰的按鈕改為開始挑戰
+            document.getElementById('btnStartGame').style.display = 'inline-block';
+            document.getElementById('btnStartGame').innerText = "▶️ 開始挑戰";
+            document.getElementById('btnGiveUp').innerText = "🔙 返回目錄";
+            document.getElementById('progressFill').style.width = '100%';
+            
+            // 標記該難度已遊玩
+            gamesPlayed[currentDiff] = true;
+            
+            // 檢查是否全部難度都玩過
+            const allPlayed = gamesPlayed[0] && gamesPlayed[1] && gamesPlayed[2] && gamesPlayed[3];
+            const totalGameScore = gameScores[0] + gameScores[1] + gameScores[2] + gameScores[3];
+
+            if(allPlayed) {
+                document.getElementById('popupText').innerHTML = `🏆 你已完成所有難度！<br>遊戲總分：<span style="color:#e74c3c;">${totalGameScore}</span> 分`;
+            } else {
+                document.getElementById('popupText').innerHTML = `✅ 本關挑戰成功！<br>本關得分：<span style="color:#e74c3c;">${gameScores[currentDiff]}</span> 分`;
+            }
+            
+            playSound('correct'); 
+            document.getElementById('emoji-popup').style.display = 'flex';
+        }
+        function closePopup() { document.getElementById('emoji-popup').style.display = 'none'; }
+    </script>
+</body>
+</html>
